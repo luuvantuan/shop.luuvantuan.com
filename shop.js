@@ -11,6 +11,10 @@
   let S = null, gio = doc("shop-gio", {}), xong = null, nhap = {};
   if (!gio || typeof gio !== "object" || Array.isArray(gio)) gio = {};
 
+  // Sự kiện cho Meta Pixel (pixel do GTM nạp). Chỉ gửi mã món, số lượng, số tiền; không gửi thông tin người mua.
+  const px = (ten, ids, value, them) => { try { window.fbq?.("track", ten, { content_type: "product", content_ids: ids.map(String), value: Math.round(Number(value) || 0), currency: "VND" }, them); } catch { /* bị chặn quảng cáo thì thôi */ } };
+  let daXem = "", daTinh = false; // trang giỏ, trang món vẽ lại nhiều lần: mỗi lượt vào chỉ đếm một lần
+
   async function goi(ham, body = {}) {
     let r;
     try { r = await fetch(API + ham, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) }); } catch { return { loi: "mang" }; }
@@ -39,7 +43,7 @@
   function them(id, n) {
     const p = mon(id), co = gio[id] || 0, moi = Math.min(p.toi_da, co + n);
     if (moi === co) return bao(`Shop chỉ còn ${p.toi_da} món này, giỏ của bạn đã đủ.`);
-    gio[id] = moi; luuGio(); bao(`Đã thêm vào giỏ. <a href="#/gio">Xem giỏ hàng</a>`);
+    gio[id] = moi; luuGio(); px("AddToCart", [id], p.price * (moi - co)); bao(`Đã thêm vào giỏ. <a href="#/gio">Xem giỏ hàng</a>`);
   }
 
   // Bìa có logo lớn; nét logo chỉ tự vẽ một lần mỗi lượt mở trang
@@ -58,6 +62,7 @@
     const p = S.sp.find((x) => x.slug === slug);
     if (!p) { m.innerHTML = `<h1>Không thấy món này</h1><p><a href="#/">Xem các món đang bán</a></p>`; return; }
     document.title = `${p.name} · ${S.ten}`; let n = 1;
+    if (daXem !== slug) { daXem = slug; px("ViewContent", [p.id], p.price); }
     m.innerHTML = `<a href="#/">Tất cả món</a><div class="ct"><div>${anh(p)}</div><div><h1>${esc(p.name)}</h1><p class="gia">${tien(p.price)}</p>
       ${p.toi_da ? `<div class="hang"><span class="sl"><button data-n="-1" aria-label="Bớt một" disabled>−</button><b id="n" aria-live="polite">1</b><button data-n="1" aria-label="Thêm một" ${p.toi_da > 1 ? "" : "disabled"}>+</button></span><button class="nut" id="mua">Thêm vào giỏ</button></div>${p.toi_da <= 5 ? `<p class="nhat">Còn ${p.toi_da} món.</p>` : ""}` : `<p><b>Hết hàng.</b></p>`}
       <p class="nhat">${phiGiao()}</p>${p.descr ? `<div class="mt">${esc(p.descr)}</div>` : ""}</div></div>`;
@@ -82,11 +87,12 @@
       <button class="nut to" id="dat">Đặt hàng · ${tien(t.het)}</button><p class="nhat" style="font-size:14px">Shop dùng thông tin này để giao hàng và liên hệ về đơn.</p></form></div>`;
     m.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { giuNhap(); gio[b.dataset.g] += Number(b.dataset.d); luuGio(); trangGio(); }));
     m.querySelectorAll("[data-bo]").forEach((b) => (b.onclick = () => { giuNhap(); delete gio[b.dataset.bo]; luuGio(); trangGio(); }));
+    if (!daTinh) { daTinh = true; px("InitiateCheckout", ds.map((x) => x.p.id), t.hang); }
     $("#f").onsubmit = async (e) => {
       e.preventDefault(); giuNhap();
       const bt = $("#dat"), l = $("#loi"); bt.disabled = true; bt.textContent = "Đang gửi đơn…"; l.hidden = true;
       const r = await goi("td_shop_dat", { p: { ...nhap, items: dsGio().map((x) => ({ id: String(x.p.id), qty: x.q })), tong: tong().het } });
-      if (!r.loi && r.token) { xong = { ...r, cod: nhap.pay === "cod", sdt: nhap.phone }; gio = {}; nhap = {}; luuGio(); location.hash = "#/xong"; return; }
+      if (!r.loi && r.token) { px("Purchase", dsGio().map((x) => x.p.id), r.amount, { eventID: String(r.code) }); daTinh = false; xong = { ...r, cod: nhap.pay === "cod", sdt: nhap.phone }; gio = {}; nhap = {}; luuGio(); location.hash = "#/xong"; return; }
       // Giá, tồn kho có thể vừa đổi: lấy lại rồi vẽ lại giỏ, giữ nguyên thông tin khách đã gõ
       const lienHe = S.zalo ? ` Bạn nhắn Zalo ${S.zalo} giúp shop kiểm tra trước khi đặt lại nhé.` : " Bạn đợi một phút rồi thử lại nhé.";
       const chu = r.loi === "mang" ? "Mạng chập chờn, chưa rõ đơn đã tới shop chưa." + lienHe : !r.loi || r.loi === "may-chu" ? "Chưa gửi được đơn." + lienHe : r.loi;
@@ -105,6 +111,8 @@
   function ve() {
     if (!S) return; document.title = S.ten; giuNhap();
     const [, a, b] = location.hash.split("/");
+    if (a !== "mon") daXem = "";
+    if (a !== "gio") daTinh = false;
     if (!S.mo && a !== "xong") return dongCua();
     let slug = b || ""; try { slug = decodeURIComponent(slug); } catch { /* link hỏng */ }
     a === "mon" ? trangMon(slug) : a === "gio" ? trangGio() : a === "xong" ? trangXong() : trangChu();
