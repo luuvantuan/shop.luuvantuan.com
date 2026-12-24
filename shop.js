@@ -94,7 +94,7 @@
       e.preventDefault(); giuNhap();
       const bt = $("#dat"), l = $("#loi"); bt.disabled = true; bt.textContent = "Đang gửi đơn…"; l.hidden = true;
       const r = await goi("td_shop_dat", { p: { ...nhap, items: dsGio().map((x) => ({ id: String(x.p.id), qty: x.q })), tong: tong().het } });
-      if (!r.loi && r.token) { px("Purchase", dsGio().map((x) => x.p.id), r.amount, { eventID: String(r.code) }); daTinh = false; xong = { ...r, cod: nhap.pay === "cod", sdt: nhap.phone }; gio = {}; nhap = {}; luuGio(); location.hash = "#/xong"; return; }
+      if (!r.loi && r.token) { px("Purchase", dsGio().map((x) => x.p.id), r.amount, { eventID: String(r.code) }); daTinh = false; xong = { ...r, cod: nhap.pay === "cod", sdt: nhap.phone }; gio = {}; nhap = {}; luuGio(); $(".bao")?.remove(); location.hash = "#/xong"; return; }
       // Giá, tồn kho có thể vừa đổi: lấy lại rồi vẽ lại giỏ, giữ nguyên thông tin khách đã gõ
       const lienHe = S.zalo ? ` Bạn nhắn Zalo ${S.zalo} giúp shop kiểm tra trước khi đặt lại nhé.` : " Bạn đợi một phút rồi thử lại nhé.";
       const chu = r.loi === "mang" ? "Mạng chập chờn, chưa rõ đơn đã tới shop chưa." + lienHe : !r.loi || r.loi === "may-chu" ? "Chưa gửi được đơn." + lienHe : r.loi;
@@ -108,15 +108,14 @@
   function khungQR(x) {
     const p = x.pay; if (!p || !/^[A-Za-z0-9]{2,20}$/.test(p.bank_id || "") || !/^[A-Za-z0-9]{4,30}$/.test(p.account || "")) return "";
     const img = `https://img.vietqr.io/image/${p.bank_id}-${p.account}-compact2.png?amount=${Math.round(x.amount)}&addInfo=${encodeURIComponent(x.code)}&accountName=${encodeURIComponent(p.holder || "")}`;
-    const d = (t, v, c) => (v ? `<div><span>${t}</span><b>${esc(v)}</b>${c ? `<button type="button" class="bo" data-chep="${esc(c)}" aria-label="Chép ${t.toLowerCase()}">Chép</button>` : ""}</div>` : "");
-    return `<div class="qr"><img src="${esc(img)}" alt="Mã QR chuyển khoản ${tien(x.amount)}, nội dung ${esc(x.code)}"><div class="tk">${d("Ngân hàng", p.bank_id)}${d("Số tài khoản", p.account, p.account)}${d("Chủ tài khoản", p.holder)}${d("Số tiền", tien(x.amount), String(Math.round(x.amount)))}${d("Nội dung", x.code, x.code)}<p class="nhat">Mở app ngân hàng, quét mã là số tiền và nội dung điền sẵn. Nhớ giữ đúng nội dung để shop nhận ra đơn.</p></div></div>`;
+    const d = (t, v, c) => `<div><span>${t}</span><b>${esc(v)}</b><button type="button" class="bo" data-chep="${esc(c)}" aria-label="Chép ${t.toLowerCase()}">Chép</button></div>`;
+    return `<div class="qr"><img src="${esc(img)}" alt="Mã QR chuyển khoản ${tien(x.amount)}, nội dung ${esc(x.code)}"><div class="tk">${d("Tài khoản", `${p.bank_id} ${p.account}`, p.account)}${d("Nội dung", x.code, x.code)}</div></div>`;
   }
   function trangXong() {
     if (!xong) { location.hash = "#/"; return; }
-    const link = `${WEB}/go/hoa-don/?t=${encodeURIComponent(xong.token)}`;
-    const qr = xong.cod ? "" : khungQR(xong);
-    m.innerHTML = `<h1>Shop đã nhận đơn ${esc(xong.code)}</h1><p>${xong.cod ? `Bạn trả <b>${tien(xong.amount)}</b> khi nhận hàng.` : `Bạn chuyển khoản <b>${tien(xong.amount)}</b> để shop gửi hàng.`} Shop sẽ liên hệ qua số ${esc(xong.sdt)} nếu cần hỏi thêm.</p>${qr}
-      <div class="hang"><a class="nut" href="${esc(link)}">${xong.cod || qr ? "Xem đơn hàng" : "Mở mã QR để chuyển khoản"}</a><a class="nut vien" href="#/">Về cửa hàng</a></div><p class="nhat">Lưu lại link đơn hàng để xem hàng đi tới đâu.</p>`;
+    const link = `${WEB}/go/hoa-don/?t=${encodeURIComponent(xong.token)}`, qr = xong.cod ? "" : khungQR(xong);
+    m.innerHTML = `<h1>Đã nhận đơn ${esc(xong.code)}</h1><p>${xong.cod ? `Trả <b>${tien(xong.amount)}</b> khi nhận hàng.` : `${qr ? "Quét mã để chuyển" : "Bạn chuyển khoản"} <b>${tien(xong.amount)}</b>.`}</p>${qr}
+      <div class="hang"><a class="nut" href="${esc(link)}">${xong.cod || qr ? "Xem đơn hàng" : "Mở mã QR"}</a><a class="nut vien" href="#/">Về cửa hàng</a></div>`;
   }
   function ve() {
     if (!S) return; document.title = S.ten; giuNhap();
