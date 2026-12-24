@@ -42,12 +42,15 @@
     gio[id] = moi; luuGio(); bao(`Đã thêm vào giỏ. <a href="#/gio">Xem giỏ hàng</a>`);
   }
 
+  // Bìa có logo lớn; nét logo chỉ tự vẽ một lần mỗi lượt mở trang
+  let daVe = false;
+  function bia(chu) { const c = daVe ? "" : " ve"; daVe = true; return `<div class="bia${c}"><div>${chu}</div><svg aria-hidden="true"><use href="#logo"/></svg></div>`; }
   function dongCua() {
     const lh = [S.zalo && `<a class="nut" href="https://zalo.me/${esc(S.zalo)}">Nhắn Zalo cho shop</a>`].filter(Boolean).join("");
-    m.innerHTML = `<h1>Cửa hàng đang chuẩn bị</h1><p class="gt">Shop chưa nhận đơn trên trang này. Bạn quay lại sau nhé.</p>${lh ? `<div class="hang">${lh}</div>` : ""}`;
+    m.innerHTML = bia(`<h1>Cửa hàng đang chuẩn bị</h1><p class="gt">Shop chưa nhận đơn trên trang này. Bạn quay lại sau nhé.</p>${lh ? `<div class="hang">${lh}</div>` : ""}`);
   }
   function trangChu() {
-    m.innerHTML = `<h1>${esc(S.ten)}</h1>${S.gioi_thieu ? `<p class="gt">${esc(S.gioi_thieu)}</p>` : ""}<p class="nhat">${phiGiao()}</p>` + (S.sp.length
+    m.innerHTML = bia(`<h1>${esc(S.ten)}</h1>${S.gioi_thieu ? `<p class="gt">${esc(S.gioi_thieu)}</p>` : ""}<p class="nhat">${phiGiao()}</p>`) + (S.sp.length
       ? `<div class="luoi">${S.sp.map((p) => `<div class="mon"><a href="#/mon/${esc(p.slug)}">${anh(p)}</a><div class="in"><a class="t" href="#/mon/${esc(p.slug)}">${esc(p.name)}</a><span class="gia">${tien(p.price)}</span><button class="nut vien" data-them="${p.id}" ${p.toi_da ? "" : "disabled"}>${p.toi_da ? "Thêm vào giỏ" : "Hết hàng"}</button></div></div>`).join("")}</div>`
       : `<p>Hàng đang được cập nhật, bạn quay lại sau nhé.</p>`);
   }
