@@ -73,3 +73,4 @@ legend{font-size:14px;font-weight:600;padding:0;margin-bottom:4px}
 .bao{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--dam);color:#fff;padding:11px 18px;border-radius:8px;z-index:9;max-width:92vw}
 .bao a{color:#fff;margin-left:10px}
 @media(max-width:760px){.luoi{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.mon .nut{padding:11px 6px}.ct,.tt{grid-template-columns:minmax(0,1fr);gap:18px}h1{font-size:22px}.bia{grid-template-columns:minmax(0,1fr);gap:20px;padding:28px 0 32px}.bia svg{order:-1;width:140px;height:140px}.bia h1{font-size:32px}}
+.thu{margin:0;padding:8px 16px;background:#ffd866;color:#2b2200;text-align:center;font-size:14px;font-weight:600}

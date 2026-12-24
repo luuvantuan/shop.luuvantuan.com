@@ -3,20 +3,22 @@
   "use strict";
   const API = "https://gncrtwkdjihtwyfnudxw.supabase.co/rest/v1/rpc/", KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImduY3J0d2tkamlodHd5Zm51ZHh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDc1MjcsImV4cCI6MjExMTY4MzUyN30.db7Cbd3BjPvZ2wIsCGtsZ8mW-HIe3nKZZbI1KD1nWcw"; // khoá công khai (anon), không phải bí mật
   const WEB = "https://luuvantuan.com";
+  // Bản thử: ?thu=<khoá> mở cửa hàng với hàng mẫu dù cửa hàng thật còn đóng. Khoá do máy chủ kiểm, không ghi ở đây.
+  const THU = new URLSearchParams(location.search).get("thu") || "", GIO = THU ? "shop-gio-thu" : "shop-gio";
   const $ = (s) => document.querySelector(s), m = $("#m");
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const tien = (n) => Math.round(Number(n) || 0).toLocaleString("vi-VN") + "đ";
   const doc = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const ghi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* trình duyệt chặn lưu thì giỏ chỉ giữ trong trang */ } };
-  let S = null, gio = doc("shop-gio", {}), xong = null, nhap = {};
+  let S = null, gio = doc(GIO, {}), xong = null, nhap = {};
   if (!gio || typeof gio !== "object" || Array.isArray(gio)) gio = {};
 
   // Sự kiện cho Meta Pixel (pixel do GTM nạp). Chỉ gửi mã món, số lượng, số tiền; không gửi thông tin người mua.
-  const px = (ten, ids, value, them) => { try { window.fbq?.("track", ten, { content_type: "product", content_ids: ids.map(String), value: Math.round(Number(value) || 0), currency: "VND" }, them); } catch { /* bị chặn quảng cáo thì thôi */ } };
+  const px = (ten, ids, value, them) => { if (THU) return; try { window.fbq?.("track", ten, { content_type: "product", content_ids: ids.map(String), value: Math.round(Number(value) || 0), currency: "VND" }, them); } catch { /* bị chặn quảng cáo thì thôi */ } };
   let daXem = "", daTinh = false; // trang giỏ, trang món vẽ lại nhiều lần: mỗi lượt vào chỉ đếm một lần
 
   async function goi(ham, body = {}) {
-    let r;
+    let r; if (THU) { ham += "_thu"; body = { p_k: THU, ...body }; }
     try { r = await fetch(API + ham, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) }); } catch { return { loi: "mang" }; }
     const j = await r.json().catch(() => null);
     if (r.ok && j) return j;
@@ -27,7 +29,7 @@
   const dsGio = () => Object.entries(gio).map(([id, q]) => ({ p: mon(id), q })).filter((x) => x.p);
   function luuGio() {
     for (const [id, q] of Object.entries(gio)) { const p = mon(id), n = Math.min(Math.floor(Number(q)) || 0, p?.toi_da || 0); if (n > 0) gio[id] = n; else delete gio[id]; }
-    ghi("shop-gio", gio);
+    ghi(GIO, gio);
     const n = Object.values(gio).reduce((a, b) => a + b, 0); $("#dem").textContent = n; $("#dem").hidden = !n;
   }
   const anh = (p) => {
@@ -120,6 +122,7 @@
   }
   m.addEventListener("click", (e) => { const id = e.target.dataset?.them; if (id) them(id, 1); });
   addEventListener("hashchange", ve);
+  if (THU) document.body.insertAdjacentHTML("afterbegin", `<p class="thu">Bản thử: hàng mẫu, đơn đặt ở đây là đơn thử</p>`);
   (async () => {
     S = await goi("td_shop_xem");
     if (S.loi) { S = null; m.innerHTML = `<h1>Chưa mở được cửa hàng</h1><p>Mạng đang chậm hoặc máy chủ bận. <a href="">Tải lại trang</a></p>`; return; }
