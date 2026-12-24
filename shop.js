@@ -89,6 +89,7 @@
       <label class="o">Tên người nhận<input name="name" required maxlength="80" autocomplete="name" value="${v("name")}"></label>
       <label class="o">Số điện thoại<input name="phone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" value="${v("phone")}"></label>
       <label class="chon"><input type="checkbox" name="nho" value="1" ${nhap.phone === undefined || nhap.nho ? "checked" : ""}>Nhắn tôi nếu tôi chưa đặt xong</label>
+      <label class="o">Email<input name="email" required type="email" maxlength="200" autocomplete="email" value="${v("email")}"><small class="nhat">Để nhận xác nhận đơn và mã vận đơn.</small></label>
       <label class="o">Địa chỉ nhận hàng (số nhà, đường, xã/phường, tỉnh)<textarea name="address" required rows="2" maxlength="300" autocomplete="street-address">${v("address")}</textarea></label>
       <label class="o">Ghi chú cho shop (không bắt buộc)<input name="note" maxlength="300" value="${v("note")}"></label>
       <fieldset><legend>Cách trả tiền</legend>${S.ck ? `<label class="chon"><input type="radio" name="pay" value="ck" ${pay === "ck" ? "checked" : ""}>Quét mã QR chuyển khoản</label>` : ""}${S.cod ? `<label class="chon"><input type="radio" name="pay" value="cod" ${pay === "cod" ? "checked" : ""}>Trả tiền khi nhận hàng</label>` : ""}${THU && !S.ck ? `<p class="nhat">Quét mã QR sẽ hiện ở đây, chọn sẵn, khi shop nhập tài khoản nhận tiền.</p>` : ""}</fieldset>
@@ -103,7 +104,7 @@
       e.preventDefault(); giuNhap();
       const bt = $("#dat"), l = $("#loi"); bt.disabled = true; bt.textContent = "Đang gửi đơn…"; l.hidden = true;
       const r = await goi("td_shop_dat", { p: { ...nhap, items: dsGio().map((x) => ({ id: String(x.p.id), qty: x.q })), tong: tong().het } });
-      if (!r.loi && r.token) { px("Purchase", dsGio().map((x) => x.p.id), r.amount, { eventID: String(r.code) }); daTinh = false; xong = { ...r, cod: nhap.pay === "cod", sdt: nhap.phone }; gio = {}; nhap = {}; daGiu = ""; luuGio(); $(".bao")?.remove(); location.hash = "#/xong"; return; }
+      if (!r.loi && r.token) { px("Purchase", dsGio().map((x) => x.p.id), r.amount, { eventID: String(r.code) }); daTinh = false; xong = { ...r, cod: nhap.pay === "cod", sdt: nhap.phone, email: nhap.email }; gio = {}; nhap = {}; daGiu = ""; luuGio(); $(".bao")?.remove(); location.hash = "#/xong"; return; }
       // Giá, tồn kho có thể vừa đổi: lấy lại rồi vẽ lại giỏ, giữ nguyên thông tin khách đã gõ
       const lienHe = S.zalo ? ` Bạn nhắn Zalo ${S.zalo} giúp shop kiểm tra trước khi đặt lại nhé.` : " Bạn đợi một phút rồi thử lại nhé.";
       const chu = r.loi === "mang" ? "Mạng chập chờn, chưa rõ đơn đã tới shop chưa." + lienHe : !r.loi || r.loi === "may-chu" ? "Chưa gửi được đơn." + lienHe : r.loi;
@@ -123,7 +124,7 @@
   function trangXong() {
     if (!xong) { location.hash = "#/"; return; }
     const link = `${WEB}/go/hoa-don/?t=${encodeURIComponent(xong.token)}`, qr = xong.cod ? "" : khungQR(xong);
-    m.innerHTML = `<h1>Đã nhận đơn ${esc(xong.code)}</h1><p>${xong.cod ? `Trả <b>${tien(xong.amount)}</b> khi nhận hàng.` : `${qr ? "Quét mã để chuyển" : "Bạn chuyển khoản"} <b>${tien(xong.amount)}</b>.`}</p>${qr}
+    m.innerHTML = `<h1>Đã nhận đơn ${esc(xong.code)}</h1><p>${xong.cod ? `Trả <b>${tien(xong.amount)}</b> khi nhận hàng.` : `${qr ? "Quét mã để chuyển" : "Bạn chuyển khoản"} <b>${tien(xong.amount)}</b>.`}</p>${qr}<p class="nhat">Xác nhận đơn sẽ gửi tới ${esc(xong.email)}.</p>
       <div class="hang"><a class="nut" href="${esc(link)}">${xong.cod || qr ? "Xem đơn hàng" : "Mở mã QR"}</a><a class="nut vien" href="#/">Về cửa hàng</a></div>`;
   }
   function ve() {
