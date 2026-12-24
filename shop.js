@@ -1,4 +1,4 @@
-// Cửa hàng công khai (shop.luuvantuan.com). Chỉ gọi hai hàm công khai td_shop_xem, td_shop_dat; giá do máy chủ tính.
+// Cửa hàng công khai (shop.luuvantuan.com). Chỉ gọi các hàm công khai td_shop_xem, td_shop_dat, td_shop_giu; giá do máy chủ tính.
 (() => {
   "use strict";
   const API = "https://gncrtwkdjihtwyfnudxw.supabase.co/rest/v1/rpc/", KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImduY3J0d2tkamlodHd5Zm51ZHh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDc1MjcsImV4cCI6MjExMTY4MzUyN30.db7Cbd3BjPvZ2wIsCGtsZ8mW-HIe3nKZZbI1KD1nWcw"; // khoá công khai (anon), không phải bí mật
@@ -71,6 +71,13 @@
     m.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { n = Math.max(1, Math.min(p.toi_da, n + Number(b.dataset.n))); $("#n").textContent = n; $('[data-n="-1"]').disabled = n < 2; $('[data-n="1"]').disabled = n >= p.toi_da; }));
     if ($("#mua")) $("#mua").onclick = () => them(p.id, n);
   }
+  // Giỏ bỏ dở: khách để tick và đã điền đúng số thì shop giữ giỏ, chưa đặt thì shop nhắn hỏi một lần. Bỏ tick là thôi.
+  let daGiu = "";
+  function giuGio() {
+    const nho = !!nhap.nho, phone = String(nhap.phone || "").replace(/\D/g, ""); if (!/^(0|84)[35789]\d{8}$/.test(phone) || (!nho && !daGiu)) return;
+    const p = nho ? { name: nhap.name, phone, items: dsGio().map((x) => ({ id: String(x.p.id), qty: x.q })) } : { phone, thoi: true }, k = JSON.stringify(p);
+    if (k === daGiu || (nho && !p.items.length)) return; daGiu = nho ? k : ""; goi("td_shop_giu", { p });
+  }
   const giuNhap = () => { const f = $("#f"); if (f) nhap = Object.fromEntries(new FormData(f)); };
   function trangGio(loi = "") {
     const ds = dsGio(), t = tong();
@@ -81,6 +88,7 @@
       <form id="f"><h2 style="margin-top:0">Giao tới đâu?</h2>
       <label class="o">Tên người nhận<input name="name" required maxlength="80" autocomplete="name" value="${v("name")}"></label>
       <label class="o">Số điện thoại<input name="phone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" value="${v("phone")}"></label>
+      <label class="chon"><input type="checkbox" name="nho" value="1" ${nhap.phone === undefined || nhap.nho ? "checked" : ""}>Nhắn tôi nếu tôi chưa đặt xong</label>
       <label class="o">Địa chỉ nhận hàng (số nhà, đường, xã/phường, tỉnh)<textarea name="address" required rows="2" maxlength="300" autocomplete="street-address">${v("address")}</textarea></label>
       <label class="o">Ghi chú cho shop (không bắt buộc)<input name="note" maxlength="300" value="${v("note")}"></label>
       <fieldset><legend>Cách trả tiền</legend>${S.ck ? `<label class="chon"><input type="radio" name="pay" value="ck" ${pay === "ck" ? "checked" : ""}>Quét mã QR chuyển khoản</label>` : ""}${S.cod ? `<label class="chon"><input type="radio" name="pay" value="cod" ${pay === "cod" ? "checked" : ""}>Trả tiền khi nhận hàng</label>` : ""}${THU && !S.ck ? `<p class="nhat">Quét mã QR sẽ hiện ở đây, chọn sẵn, khi shop nhập tài khoản nhận tiền.</p>` : ""}</fieldset>
@@ -89,12 +97,13 @@
       <button class="nut to" id="dat">Đặt hàng · ${tien(t.het)}</button><p class="nhat" style="font-size:14px">Shop dùng thông tin này để giao hàng và liên hệ về đơn.</p></form></div>`;
     m.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { giuNhap(); gio[b.dataset.g] += Number(b.dataset.d); luuGio(); trangGio(); }));
     m.querySelectorAll("[data-bo]").forEach((b) => (b.onclick = () => { giuNhap(); delete gio[b.dataset.bo]; luuGio(); trangGio(); }));
+    giuGio(); $("#f").onchange = () => { giuNhap(); giuGio(); };
     if (!daTinh) { daTinh = true; px("InitiateCheckout", ds.map((x) => x.p.id), t.hang); }
     $("#f").onsubmit = async (e) => {
       e.preventDefault(); giuNhap();
       const bt = $("#dat"), l = $("#loi"); bt.disabled = true; bt.textContent = "Đang gửi đơn…"; l.hidden = true;
       const r = await goi("td_shop_dat", { p: { ...nhap, items: dsGio().map((x) => ({ id: String(x.p.id), qty: x.q })), tong: tong().het } });
-      if (!r.loi && r.token) { px("Purchase", dsGio().map((x) => x.p.id), r.amount, { eventID: String(r.code) }); daTinh = false; xong = { ...r, cod: nhap.pay === "cod", sdt: nhap.phone }; gio = {}; nhap = {}; luuGio(); $(".bao")?.remove(); location.hash = "#/xong"; return; }
+      if (!r.loi && r.token) { px("Purchase", dsGio().map((x) => x.p.id), r.amount, { eventID: String(r.code) }); daTinh = false; xong = { ...r, cod: nhap.pay === "cod", sdt: nhap.phone }; gio = {}; nhap = {}; daGiu = ""; luuGio(); $(".bao")?.remove(); location.hash = "#/xong"; return; }
       // Giá, tồn kho có thể vừa đổi: lấy lại rồi vẽ lại giỏ, giữ nguyên thông tin khách đã gõ
       const lienHe = S.zalo ? ` Bạn nhắn Zalo ${S.zalo} giúp shop kiểm tra trước khi đặt lại nhé.` : " Bạn đợi một phút rồi thử lại nhé.";
       const chu = r.loi === "mang" ? "Mạng chập chờn, chưa rõ đơn đã tới shop chưa." + lienHe : !r.loi || r.loi === "may-chu" ? "Chưa gửi được đơn." + lienHe : r.loi;
