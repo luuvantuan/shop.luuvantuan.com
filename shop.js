@@ -75,7 +75,7 @@
   function trangGio(loi = "") {
     const ds = dsGio(), t = tong();
     if (!ds.length) { m.innerHTML = `<h1>Giỏ hàng đang trống</h1>${loi ? `<p class="loi">${esc(loi)}</p>` : ""}<p><a class="nut" href="#/">Xem các món đang bán</a></p>`; return; }
-    const v = (k) => esc(nhap[k] || ""), pay = nhap.pay || (S.cod ? "cod" : "ck");
+    const v = (k) => esc(nhap[k] || ""), pay = (nhap.pay === "cod" && S.cod) || !S.ck ? "cod" : "ck";
     m.innerHTML = `<h1>Giỏ hàng</h1><div class="tt"><section>${ds.map(({ p, q }) => `<div class="dong">${anh(p)}<div><a href="#/mon/${esc(p.slug)}">${esc(p.name)}</a><div class="p"><span class="sl"><button data-g="${p.id}" data-d="-1" aria-label="Bớt một ${esc(p.name)}" ${q < 2 ? "disabled" : ""}>−</button><b>${q}</b><button data-g="${p.id}" data-d="1" aria-label="Thêm một ${esc(p.name)}" ${q >= p.toi_da ? "disabled" : ""}>+</button></span><button class="bo" data-bo="${p.id}">Bỏ món</button></div></div><span class="gia">${tien(p.price * q)}</span></div>`).join("")}
       <table class="cong"><tr><td>Tiền hàng</td><td>${tien(t.hang)}</td></tr><tr><td>Phí giao</td><td>${t.phi ? tien(t.phi) : "Miễn phí"}</td></tr><tr><td>Tổng cộng</td><td id="tong">${tien(t.het)}</td></tr></table></section>
       <form id="f"><h2 style="margin-top:0">Giao tới đâu?</h2>
@@ -83,7 +83,7 @@
       <label class="o">Số điện thoại<input name="phone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" value="${v("phone")}"></label>
       <label class="o">Địa chỉ nhận hàng (số nhà, đường, xã/phường, tỉnh)<textarea name="address" required rows="2" maxlength="300" autocomplete="street-address">${v("address")}</textarea></label>
       <label class="o">Ghi chú cho shop (không bắt buộc)<input name="note" maxlength="300" value="${v("note")}"></label>
-      <fieldset><legend>Cách trả tiền</legend>${S.cod ? `<label class="chon"><input type="radio" name="pay" value="cod" ${pay === "cod" ? "checked" : ""}>Trả tiền khi nhận hàng</label>` : ""}${S.ck ? `<label class="chon"><input type="radio" name="pay" value="ck" ${pay === "ck" ? "checked" : ""}>Chuyển khoản bằng mã QR</label>` : ""}</fieldset>
+      <fieldset><legend>Cách trả tiền</legend>${S.ck ? `<label class="chon"><input type="radio" name="pay" value="ck" ${pay === "ck" ? "checked" : ""}>Quét mã QR chuyển khoản</label>` : ""}${S.cod ? `<label class="chon"><input type="radio" name="pay" value="cod" ${pay === "cod" ? "checked" : ""}>Trả tiền khi nhận hàng</label>` : ""}${THU && !S.ck ? `<p class="nhat">Quét mã QR sẽ hiện ở đây, chọn sẵn, khi shop nhập tài khoản nhận tiền.</p>` : ""}</fieldset>
       <input class="bay" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <p class="loi" id="loi" role="alert" ${loi ? "" : "hidden"}>${esc(loi)}</p>
       <button class="nut to" id="dat">Đặt hàng · ${tien(t.het)}</button><p class="nhat" style="font-size:14px">Shop dùng thông tin này để giao hàng và liên hệ về đơn.</p></form></div>`;
@@ -104,11 +104,19 @@
       trangGio(chu); $("#loi")?.scrollIntoView({ block: "center" });
     };
   }
+  // Mã QR VietQR: số tiền và nội dung (mã đơn) điền sẵn. Ảnh hỏng thì khách vẫn chép được số tài khoản
+  function khungQR(x) {
+    const p = x.pay; if (!p || !/^[A-Za-z0-9]{2,20}$/.test(p.bank_id || "") || !/^[A-Za-z0-9]{4,30}$/.test(p.account || "")) return "";
+    const img = `https://img.vietqr.io/image/${p.bank_id}-${p.account}-compact2.png?amount=${Math.round(x.amount)}&addInfo=${encodeURIComponent(x.code)}&accountName=${encodeURIComponent(p.holder || "")}`;
+    const d = (t, v, c) => (v ? `<div><span>${t}</span><b>${esc(v)}</b>${c ? `<button type="button" class="bo" data-chep="${esc(c)}" aria-label="Chép ${t.toLowerCase()}">Chép</button>` : ""}</div>` : "");
+    return `<div class="qr"><img src="${esc(img)}" alt="Mã QR chuyển khoản ${tien(x.amount)}, nội dung ${esc(x.code)}"><div class="tk">${d("Ngân hàng", p.bank_id)}${d("Số tài khoản", p.account, p.account)}${d("Chủ tài khoản", p.holder)}${d("Số tiền", tien(x.amount), String(Math.round(x.amount)))}${d("Nội dung", x.code, x.code)}<p class="nhat">Mở app ngân hàng, quét mã là số tiền và nội dung điền sẵn. Nhớ giữ đúng nội dung để shop nhận ra đơn.</p></div></div>`;
+  }
   function trangXong() {
     if (!xong) { location.hash = "#/"; return; }
     const link = `${WEB}/go/hoa-don/?t=${encodeURIComponent(xong.token)}`;
-    m.innerHTML = `<h1>Shop đã nhận đơn ${esc(xong.code)}</h1><p>${xong.cod ? `Bạn trả <b>${tien(xong.amount)}</b> khi nhận hàng.` : `Bạn chuyển khoản <b>${tien(xong.amount)}</b> để shop gửi hàng.`} Shop sẽ liên hệ qua số ${esc(xong.sdt)} nếu cần hỏi thêm.</p>
-      <div class="hang"><a class="nut" href="${esc(link)}">${xong.cod ? "Xem đơn hàng" : "Mở mã QR để chuyển khoản"}</a><a class="nut vien" href="#/">Về cửa hàng</a></div><p class="nhat">Lưu lại link đơn hàng để xem hàng đi tới đâu.</p>`;
+    const qr = xong.cod ? "" : khungQR(xong);
+    m.innerHTML = `<h1>Shop đã nhận đơn ${esc(xong.code)}</h1><p>${xong.cod ? `Bạn trả <b>${tien(xong.amount)}</b> khi nhận hàng.` : `Bạn chuyển khoản <b>${tien(xong.amount)}</b> để shop gửi hàng.`} Shop sẽ liên hệ qua số ${esc(xong.sdt)} nếu cần hỏi thêm.</p>${qr}
+      <div class="hang"><a class="nut" href="${esc(link)}">${xong.cod || qr ? "Xem đơn hàng" : "Mở mã QR để chuyển khoản"}</a><a class="nut vien" href="#/">Về cửa hàng</a></div><p class="nhat">Lưu lại link đơn hàng để xem hàng đi tới đâu.</p>`;
   }
   function ve() {
     if (!S) return; document.title = S.ten; giuNhap();
@@ -120,7 +128,7 @@
     a === "mon" ? trangMon(slug) : a === "gio" ? trangGio() : a === "xong" ? trangXong() : trangChu();
     scrollTo(0, 0);
   }
-  m.addEventListener("click", (e) => { const id = e.target.dataset?.them; if (id) them(id, 1); });
+  m.addEventListener("click", (e) => { const { them: id, chep } = e.target.dataset || {}; if (id) them(id, 1); if (chep) (navigator.clipboard ? navigator.clipboard.writeText(chep) : Promise.reject()).then(() => bao("Đã chép"), () => bao(esc(chep))); });
   addEventListener("hashchange", ve);
   if (THU) document.body.insertAdjacentHTML("afterbegin", `<p class="thu">Bản thử: hàng mẫu, đơn đặt ở đây là đơn thử</p>`);
   (async () => {
