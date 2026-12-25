@@ -25,6 +25,7 @@
     const t = String(j?.message || ""), het = t.match(/HET_HANG:(.+)/), thieu = t.match(/THIEU:(.+)/);
     return { loi: het ? `“${het[1].trim()}” không đủ hàng, bạn giảm số lượng hoặc bỏ món này nhé.` : thieu ? thieu[1].trim() + "." : "may-chu" };
   }
+  const chu = (k, goc) => esc(S?.chu?.[k] || goc); // chữ anh tự sửa ở app Tự động → Sản phẩm → Sửa trang cửa hàng
   const mon = (id) => S.sp.find((x) => String(x.id) === String(id));
   const dsGio = () => Object.entries(gio).map(([id, q]) => ({ p: mon(id), q })).filter((x) => x.p);
   function luuGio() {
@@ -50,15 +51,15 @@
 
   // Bìa có logo lớn; nét logo chỉ tự vẽ một lần mỗi lượt mở trang
   let daVe = false;
-  function bia(chu) { const c = daVe ? "" : " ve"; daVe = true; return `<div class="bia${c}"><div>${chu}</div><svg aria-hidden="true"><use href="#logo"/></svg></div>`; }
+  function bia(chu) { const c = daVe ? "" : " ve"; daVe = true; const u = /^https:\/\//.test(S?.bia || "") ? S.bia : /^\/images\//.test(S?.bia || "") ? WEB + S.bia : "", hinh = u ? `<img src="${esc(u)}" alt="">` : `<svg aria-hidden="true"><use href="#logo"/></svg>`; return `<div class="bia${c}"><div>${chu}</div>${hinh}</div>`; }
   function dongCua() {
     const lh = [S.zalo && `<a class="nut" href="https://zalo.me/${esc(S.zalo)}">Nhắn Zalo cho shop</a>`].filter(Boolean).join("");
-    m.innerHTML = bia(`<h1>Cửa hàng đang chuẩn bị</h1><p class="gt">Shop chưa nhận đơn trên trang này. Bạn quay lại sau nhé.</p>${lh ? `<div class="hang">${lh}</div>` : ""}`);
+    m.innerHTML = bia(`<h1>${chu("dong_tieu_de", "Cửa hàng đang chuẩn bị")}</h1><p class="gt">${chu("dong_chu", "Shop chưa nhận đơn trên trang này. Bạn quay lại sau nhé.")}</p>${lh ? `<div class="hang">${lh}</div>` : ""}`);
   }
   function trangChu() {
     m.innerHTML = bia(`<h1>${esc(S.ten)}</h1>${S.gioi_thieu ? `<p class="gt">${esc(S.gioi_thieu)}</p>` : ""}<p class="nhat">${phiGiao()}</p>`) + (S.sp.length
-      ? `<div class="luoi">${S.sp.map((p) => `<div class="mon"><a href="#/mon/${esc(p.slug)}">${anh(p)}</a><div class="in"><a class="t" href="#/mon/${esc(p.slug)}">${esc(p.name)}</a><span class="gia">${tien(p.price)}</span><button class="nut vien" data-them="${p.id}" ${p.toi_da ? "" : "disabled"}>${p.toi_da ? "Thêm vào giỏ" : "Hết hàng"}</button></div></div>`).join("")}</div>`
-      : `<p>Hàng đang được cập nhật, bạn quay lại sau nhé.</p>`);
+      ? `<div class="luoi">${S.sp.map((p) => `<div class="mon"><a href="#/mon/${esc(p.slug)}">${anh(p)}</a><div class="in"><a class="t" href="#/mon/${esc(p.slug)}">${esc(p.name)}</a><span class="gia">${tien(p.price)}</span><button class="nut vien" data-them="${p.id}" ${p.toi_da ? "" : "disabled"}>${p.toi_da ? chu("nut_them", "Thêm vào giỏ") : chu("nut_het", "Hết hàng")}</button></div></div>`).join("")}</div>`
+      : `<p>${chu("trong", "Hàng đang được cập nhật, bạn quay lại sau nhé.")}</p>`);
   }
   function trangMon(slug) {
     const p = S.sp.find((x) => x.slug === slug);
@@ -66,7 +67,7 @@
     document.title = `${p.name} · ${S.ten}`; let n = 1;
     if (daXem !== slug) { daXem = slug; px("ViewContent", [p.id], p.price); }
     m.innerHTML = `<a href="#/">Tất cả món</a><div class="ct"><div>${anh(p)}</div><div><h1>${esc(p.name)}</h1><p class="gia">${tien(p.price)}</p>
-      ${p.toi_da ? `<div class="hang"><span class="sl"><button data-n="-1" aria-label="Bớt một" disabled>−</button><b id="n" aria-live="polite">1</b><button data-n="1" aria-label="Thêm một" ${p.toi_da > 1 ? "" : "disabled"}>+</button></span><button class="nut" id="mua">Thêm vào giỏ</button></div>${p.toi_da <= 5 ? `<p class="nhat">Còn ${p.toi_da} món.</p>` : ""}` : `<p><b>Hết hàng.</b></p>`}
+      ${p.toi_da ? `<div class="hang"><span class="sl"><button data-n="-1" aria-label="Bớt một" disabled>−</button><b id="n" aria-live="polite">1</b><button data-n="1" aria-label="Thêm một" ${p.toi_da > 1 ? "" : "disabled"}>+</button></span><button class="nut" id="mua">${chu("nut_them", "Thêm vào giỏ")}</button></div>${p.toi_da <= 5 ? `<p class="nhat">Còn ${p.toi_da} món.</p>` : ""}` : `<p><b>${chu("nut_het", "Hết hàng.")}</b></p>`}
       <p class="nhat">${phiGiao()}</p>${p.descr ? `<div class="mt">${esc(p.descr)}</div>` : ""}</div></div>`;
     m.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { n = Math.max(1, Math.min(p.toi_da, n + Number(b.dataset.n))); $("#n").textContent = n; $('[data-n="-1"]').disabled = n < 2; $('[data-n="1"]').disabled = n >= p.toi_da; }));
     if ($("#mua")) $("#mua").onclick = () => them(p.id, n);
@@ -144,6 +145,9 @@
     S = await goi("td_shop_xem");
     if (S.loi) { S = null; m.innerHTML = `<h1>Chưa mở được cửa hàng</h1><p>Mạng đang chậm hoặc máy chủ bận. <a href="">Tải lại trang</a></p>`; return; }
     S.ten = S.ten || "Cửa hàng"; $("#ten").textContent = S.ten; luuGio();
-    $("#lh").innerHTML = [S.zalo && `Zalo <a href="https://zalo.me/${esc(S.zalo)}">${esc(S.zalo)}</a>`].filter(Boolean).join(""); ve();
+    $("#lh").innerHTML = [S.zalo && `Zalo <a href="https://zalo.me/${esc(S.zalo)}">${esc(S.zalo)}</a>`].filter(Boolean).join("");
+    const theo = (S.theo_doi || []).filter((x) => /^(https?:\/\/|mailto:|tel:)/i.test(x.url || "")), td = $("#td");
+    td.hidden = !theo.length; td.innerHTML = theo.map((x) => `<a href="${esc(x.url)}" ${/^http/i.test(x.url) ? 'target="_blank" rel="noopener"' : ""} title="${esc(x.ten)}" aria-label="${esc(x.ten)}">${window.BIEU_TUONG.hinh({ ...x, anh: /^\/images\//.test(x.anh || "") ? WEB + x.anh : x.anh })}</a>`).join("");
+    ve();
   })();
 })();
